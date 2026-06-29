@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+
+  # ── PostgreSQL pour badwallet-api ──────────────────────────────────────────
+  badwallet-db:
+    image: postgres:15-alpine
+    container_name: badwallet-db
+    environment:
+      POSTGRES_DB: badwallet_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - badwallet_pgdata:/var/lib/postgresql/data
+    networks:
+      - badwallet-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d badwallet_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── PostgreSQL pour payment-service ───────────────────────────────────────
+  payment-db:
+    image: postgres:15-alpine
+    container_name: payment-db
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - payment_pgdata:/var/lib/postgresql/data
+    networks:
+      - badwallet-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payment_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Payment Service (port 8081) ───────────────────────────────────────────
+  payment-service:
+    build:
+      context: ./payment-service
+      dockerfile: Dockerfile
+    container_name: payment-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://payment-db:5432/payment_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    depends_on:
+      payment-db:
+        condition: service_healthy
+    networks:
+      - badwallet-network
+
+  # ── BadWallet API (port 8080) ─────────────────────────────────────────────
+  badwallet-api:
+    build:
+      context: ./badwallet-api
+      dockerfile: Dockerfile
+    container_name: badwallet-api
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://badwallet-db:5432/badwallet_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      PAYMENT_SERVICE_URL: http://payment-service:8081
+    depends_on:
+      badwallet-db:
+        condition: service_healthy
+      payment-service:
+        condition: service_started
+    networks:
+      - badwallet-network
+
+volumes:
+  badwallet_pgdata:
+  payment_pgdata:
+
+networks:
+  badwallet-network:
+    driver: bridge
