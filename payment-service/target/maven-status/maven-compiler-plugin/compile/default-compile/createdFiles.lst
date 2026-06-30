@@ -1,0 +1,4 @@
+com\badwallet\payment\domain\enums\PaymentStatus.class
+com\badwallet\payment\application\dto\PaymentDTO.class
+com\badwallet\payment\PaymentServiceApplication.class
+com\badwallet\payment\application\dto\FactureDTO.class
